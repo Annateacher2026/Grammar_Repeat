@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Грамм-Квест · Русский язык, 7 класс</title>
+<style>
+:root{--bg:#10112b;--card:#1b1d45;--pink:#ff3d8b;--cyan:#27e3ff;--yel:#ffd23f;--ok:#2ee59d;--bad:#ff5470;--tx:#f2f3ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--tx);min-height:100vh;
+ background:radial-gradient(circle at 20% 0%,#2b2670 0,transparent 45%),radial-gradient(circle at 90% 100%,#5a1d73 0,transparent 40%),var(--bg)}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:2rem;margin:.2em 0;text-shadow:0 0 18px var(--pink)}
+h2{margin:.2em 0 .4em;color:var(--cyan)}
+.card{background:var(--card);border:2px solid #34377a;border-radius:18px;padding:20px;box-shadow:0 8px 30px #0006}
+.hud{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.pill{background:#262a66;border-radius:30px;padding:6px 14px;font-weight:700}
+.pill b{color:var(--yel)}
+.bar{height:12px;background:#262a66;border-radius:10px;overflow:hidden;flex:1;min-width:140px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--yel));transition:width .4s}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 18px;font-weight:700;color:#111;background:var(--yel);box-shadow:0 4px 0 #b08d00;transition:transform .08s}
+button:hover{transform:translateY(-2px)}button:active{transform:translateY(2px);box-shadow:none}
+button.sec{background:var(--cyan);box-shadow:0 4px 0 #0b8da0}
+button:disabled{opacity:.4;cursor:default}
+input[type=text]{font:inherit;padding:10px 14px;border-radius:12px;border:2px solid var(--cyan);background:#0e1030;color:var(--tx);width:100%;max-width:340px}
+.q{font-size:1.25rem;line-height:1.9;margin:10px 0}
+.tag{display:inline-block;background:var(--pink);border-radius:8px;padding:2px 10px;font-size:.9rem;margin:2px 4px 2px 0}
+.blank{display:inline-block;min-width:90px;border-bottom:3px dashed var(--yel);text-align:center;color:var(--yel)}
+.opts{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.opt{background:#2b2f78;color:var(--tx);box-shadow:0 4px 0 #15184a}
+.fb{margin-top:10px;padding:10px 14px;border-radius:12px;font-weight:600}
+.fb.ok{background:#12453a;color:var(--ok)}.fb.bad{background:#4a1a2b;color:var(--bad)}
+.pool{display:flex;flex-wrap:wrap;gap:8px;min-height:56px;padding:10px;border:2px dashed #4b4fa0;border-radius:14px;margin-bottom:12px}
+.chip{background:#2b2f78;border-radius:10px;padding:6px 12px;cursor:grab;user-select:none;font-weight:600}
+.chip.sel{outline:3px solid var(--yel)}.chip.ok{background:#12453a}.chip.bad{background:#5a1d33}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.bin{min-height:110px;border:2px solid #4b4fa0;border-radius:14px;padding:8px;background:#15173b}
+.bin h4{margin:0 0 6px;color:var(--cyan);font-size:.95rem}
+.bin.over{border-color:var(--yel)}
+.gap{display:inline-block;min-width:16px;height:30px;margin:0 1px;border-radius:8px;vertical-align:middle;cursor:pointer;color:var(--yel);font-weight:900;text-align:center;line-height:30px;border:1px dashed #4b4fa0}
+.gap.on{background:#3a3f95;border-style:solid}
+.gap.right{background:#12453a;color:var(--ok)}.gap.wrong{background:#5a1d33;color:var(--bad)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #34377a;text-align:left}
+.big{font-size:3rem;text-align:center}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎮 Грамм-Квест</h1>
+  <div id="hud" class="hud hidden">
+    <span class="pill">👤 <span id="hName"></span></span>
+    <span class="pill">⭐ Очки: <b id="hScore">0</b></span>
+    <span class="pill">🔥 Серия: <b id="hCombo">0</b></span>
+    <span class="pill">🏁 Уровень: <b id="hLvl">1</b>/7</span>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+  <div id="screen" class="card"></div>
+  <p style="opacity:.6;font-size:.85rem">Русский язык · 7 класс · повторение: части речи, причастие, деепричастие, предлоги, союзы</p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script>
+/* ===== НАСТРОЙКИ FIREBASE: вставьте свои данные. Пока стоит "ВСТАВЬТЕ", статистика пишется локально ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyCFZ8yva6BSn2LcbZ5xGZ9U4x91AT8O4II",
+  authDomain: "russian-7cca4.firebaseapp.com",
+  databaseURL: "https://russian-7cca4-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "russian-7cca4",
+  storageBucket: "russian-7cca4.firebasestorage.app",
+  messagingSenderId: "824149431767",
+  appId: "1:824149431767:web:b7375b9fd615fca885a792",
+  measurementId: "G-RQ6NXVGLKS"
+};
+let db = null;
+try {
+  if (!firebaseConfig.apiKey.startsWith("ВСТАВЬТЕ") && window.firebase) {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+  }
+} catch (e) { console.warn("Firebase не подключён", e); }
+
+const POS = {noun:"Существительное",pron:"Местоимение",adv:"Наречие",adj:"Прилагательное",part:"Причастие",verb:"Глагол",ger:"Деепричастие"};
+const SORT_WORDS = [
+["тишина","noun"],["дорога","noun"],["радость","noun"],["пение","noun"],
+["никто","pron"],["себя","pron"],["нечто","pron"],["кто-нибудь","pron"],
+["вдалеке","adv"],["по-новому","adv"],["вполголоса","adv"],["налево","adv"],
+["бескрайний","adj"],["пушистый","adj"],["морской","adj"],["осенний","adj"],
+["читающий","part"],["написанный","part"],["увядший","part"],["освещённый","part"],
+["бежать","verb"],["засветится","verb"],["расцвёл","verb"],["пишут","verb"],
+["читая","ger"],["прочитав","ger"],["улыбнувшись","ger"],["глядя","ger"]];
+const PART_ITEMS = [
+["Мы разговаривали с (читать) ___ девочкой.","читать","действительное, настоящее время · ж. р., ед. ч., творительный падеж",["читающей"]],
+["Это велосипед у (бежать) ___ мальчика.","бежать","действительное, настоящее время · м. р., ед. ч., родительный падеж",["бегущего"]],
+["Учитель подошёл к (шуметь) ___ ребятам.","шуметь","действительное, настоящее время · мн. ч., дательный падеж",["шумящим"]],
+["Во дворе стоит (цвести) ___ дерево.","цвести","действительное, настоящее время · ср. р., ед. ч., именительный падеж",["цветущее"]],
+["Я увидел (увянуть) ___ розу.","увянуть","действительное, прошедшее время · ж. р., ед. ч., винительный падеж",["увядшую"]],
+["Мы говорили о (замолчать) ___ ученике.","замолчать","действительное, прошедшее время · м. р., ед. ч., предложный падеж",["замолчавшем"]],
+["Я пошёл за (уйти) ___ друзьями.","уйти","действительное, прошедшее время · мн. ч., творительный падеж",["ушедшими"]],
+["Мама заштопала край (выцвести) ___ платья.","выцвести","действительное, прошедшее время · ср. р., ед. ч., родительный падеж",["выцветшего"]],
+["Он выступил перед (любить) ___ учителем.","любить","страдательное, настоящее время · м. р., ед. ч., творительный падеж",["любимым"]],
+["Это (уважать) ___ всеми женщина.","уважать","страдательное, настоящее время · ж. р., ед. ч., именительный падеж",["уважаемая"]],
+["Составьте список (читать) ___ вами книг.","читать","страдательное, настоящее время · мн. ч., родительный падеж",["читаемых"]],
+["Редактор доволен (написать) ___ статьёй.","написать","страдательное, прошедшее время · ж. р., ед. ч., творительный падеж",["написанной"]],
+["Он прочитал (купить) ___ вчера журнал.","купить","страдательное, прошедшее время · м. р., ед. ч., винительный падеж",["купленный"]],
+["Мы подошли к (построить) ___ недавно зданию.","построить","страдательное, прошедшее время · ср. р., ед. ч., дательный падеж",["построенному"]],
+["Он вспоминал о (забыть) ___ дома письмах.","забыть","страдательное, прошедшее время · мн. ч., предложный падеж",["забытых"]]];
+const GER_ITEMS = [
+["(читать) ___ книгу, я забыл о времени.","читать","несовершенный вид",["читая"]],
+["(прочитать) ___ книгу, я сдал её в библиотеку.","прочитать","совершенный вид",["прочитав"]],
+["Девочка вошла, (улыбнуться) ___ всем.","улыбнуться","совершенный вид",["улыбнувшись"]],
+["(заметить) ___ ошибку, ученик её исправил.","заметить","совершенный вид",["заметив"]],
+["(вернуться) ___ домой, мы поужинали.","вернуться","совершенный вид",["вернувшись"]],
+["(нарисовать) ___ эскиз, художник взял краски.","нарисовать","совершенный вид",["нарисовав"]],
+["Он сидел у окна, (рисовать) ___ пейзаж.","рисовать","несовершенный вид",["рисуя"]],
+["(встретить) ___ друга, я очень обрадовался.","встретить","совершенный вид",["встретив"]],
+["Он стоял, (смотреть) ___ на закат.","смотреть","несовершенный вид",["смотря"]],
+["(прийти) ___ домой, я включил свет.","прийти","совершенный вид",["придя"]],
+["(принести) ___ цветы, она поставила их в вазу.","принести","совершенный вид",["принеся"]],
+["(решать) ___ задачу, ученик думал вслух.","решать","несовершенный вид",["решая"]],
+["(открыть) ___ окно, я вдохнул свежий воздух.","открыть","совершенный вид",["открыв"]],
+["Он говорил тихо, (волноваться) ___.","волноваться","несовершенный вид",["волнуясь"]],
+["(написать) ___ письмо, она запечатала конверт.","написать","совершенный вид",["написав"]]];
+const PART_COMMA = [
+"Книга, лежавшая на столе, упала.","Лежавшая на столе книга упала.","Мальчик, читающий у окна, не слышал звонка.",
+"Я увидел на опушке построенный лесниками домик.","Домик, построенный лесниками, стоял на опушке.","Дождь, шедший всю ночь, закончился к утру.",
+"Река, скованная льдом, молчала.","Мы вышли к озеру, окружённому соснами.","Окружённое соснами озеро было тихим.",
+"Он принёс мне письмо, написанное от руки.","Освещённая луной дорога блестела.","Дорога, освещённая луной, блестела.",
+"Девочка, испуганная громом, вздрогнула.","Ученик, выполнивший задание, сдал тетрадь.","Птицы, улетевшие на юг, вернутся весной."];
+const GER_COMMA = [
+"Подбежав к реке, мальчик остановился.","Мальчик остановился, подбежав к реке.","Читая книгу, я забыл о времени.",
+"Девочка вошла в класс, улыбаясь всем.","Не глядя по сторонам, он перешёл дорогу.","Он вошёл не постучавшись.",
+"Закончив работу, мы пошли домой.","Птицы летели на юг, громко крича.","Солнце село, окрасив небо в багряный цвет.",
+"Он сидел молча, глядя в окно.","Лена слушала, лёжа на диване.","Дети сидели не шевелясь.",
+"Выйдя на крыльцо, я вдохнул свежий воздух.","Отвечая урок, ученик волновался.","Мы вернулись домой, промокнув до нитки."];
+const PREP_ITEMS = [
+["___ часа шёл дождь.",["в течение","в течении"],"в течение","Производный предлог (= «на протяжении»), пишется раздельно, на конце -Е."],
+["Мы заметили водоворот ___ реки.",["в течение","в течении"],"в течении","Существительное «течение» в предложном падеже: в (чём?) течении."],
+["___ всего урока он молчал.",["в продолжение","в продолжении"],"в продолжение","Предлог (= «в течение»), на конце -Е."],
+["___ романа герой уезжает в столицу.",["в продолжение","в продолжении"],"в продолжении","Существительное в предложном падеже: в (чём?) продолжении."],
+["___ сильного дождя дорогу размыло.",["вследствие","в следствие"],"вследствие","Производный предлог (= «из-за»), пишется слитно."],
+["Он поступил ___ советам друзей.",["наперекор","на перекор"],"наперекор","Производный предлог, пишется слитно."],
+["___ болезни занятия отменили.",["ввиду","в виду"],"ввиду","Предлог (= «из-за»), пишется слитно."],
+["Имейте ___, что завтра контрольная.",["ввиду","в виду"],"в виду","Существительное с предлогом в устойчивом сочетании «иметь в виду»."],
+["Давайте поговорим ___ поездки.",["насчёт","на счёт"],"насчёт","Предлог (= «о, относительно»), пишется слитно."],
+["Деньги перевели ___ школы.",["насчёт","на счёт"],"на счёт","Существительное «счёт» с предлогом «на»."],
+["___ работы мы разошлись по домам.",["по окончании","по окончание"],"по окончании","Предлог «по окончании» требует предложного падежа, на конце -И."],
+["Он посадил дерево, ___ дуба.",["вроде","в роде"],"вроде","Предлог (= «наподобие»), пишется слитно."],
+["Талант передавался ___ Ивановых из поколения в поколение.",["вроде","в роде"],"в роде","Существительное «род» с предлогом «в»."],
+["Мы вышли ___ дождь.",["несмотря на","не смотря на"],"несмотря на","Предлог (= «вопреки»), пишется слитно."],
+["Он споткнулся, ___ на дорогу.",["несмотря","не смотря"],"не смотря","Деепричастие с частицей «не», пишется раздельно."]];
+const CONJ_ITEMS = [
+["Спрятался ___ дерево.",["за то","зато"],"за то","Предлог «за» + местоимение «то» (за то самое дерево)."],
+["На занятии было трудно, ___ интересно.",["за то","зато"],"зато","Союз (= «но»), пишется слитно."],
+["Я ___ хочу пойти в кино.",["тоже","то же"],"тоже","Союз (= «также»), пишется слитно."],
+["Мы выполнили ___ самое задание.",["тоже","то же"],"то же","Местоимение «то» + частица «же»."],
+["Он пел, ___ и танцевал.",["также","так же"],"также","Союз (= «и»), пишется слитно."],
+["Она говорит ___ тихо, как и раньше.",["также","так же"],"так же","Наречие «так» + частица «же» (= «таким же образом»)."],
+["Я пришёл, ___ помочь вам.",["чтобы","что бы"],"чтобы","Союз цели, можно заменить на «для того чтобы»."],
+["___ ни случилось, я приду.",["чтобы","что бы"],"что бы","Местоимение «что» + частица «бы»."],
+["Задача сложная, ___ интересная.",["притом","при том"],"притом","Союз (= «и», «к тому же»), слитно."],
+["Я был ___ разговоре.",["притом","при том"],"при том","Предлог «при» + местоимение «том»."],
+["Он грустил ___, что остался один.",["оттого","от того"],"оттого","Союз «оттого что» (= «потому что»)."],
+["Мы отошли ___ дерева, под которым стояли.",["оттого","от того"],"от того","Предлог «от» + местоимение «того»."],
+["Было холодно, ___ мы надели куртки.",["поэтому","по этому"],"поэтому","Союз (= «следовательно»), слитно."],
+["Мы шли ___ мосту.",["поэтому","по этому"],"по этому","Предлог «по» + местоимение «этому»."],
+["Я не пришёл, ___ заболел.",["потому что","по тому что"],"потому что","Союз причины."]];
+
+const TASKS = [
+{t:"Определи часть речи",d:"Перетащи каждое слово в нужную колонку (на телефоне: нажми слово, затем колонку).",kind:"sort"},
+{t:"Образуй причастие",d:"Впиши причастие в нужной форме: учти вид, время, род, число и падеж.",kind:"type",items:PART_ITEMS},
+{t:"Образуй деепричастие",d:"Образуй деепричастие от глагола в скобках.",kind:"type",items:GER_ITEMS},
+{t:"Запятые: причастный оборот",d:"Нажимай на промежутки между словами, где нужна запятая.",kind:"comma",items:PART_COMMA},
+{t:"Запятые: деепричастный оборот",d:"Расставь запятые, нажимая на промежутки между словами.",kind:"comma",items:GER_COMMA},
+{t:"Производные предлоги",d:"Выбери верное написание. Предлог или существительное?",kind:"choice",items:PREP_ITEMS},
+{t:"Союзы и не только",d:"Выбери верное написание: союз или другая часть речи?",kind:"choice",items:CONJ_ITEMS}];
+const S = {name:"",ti:0,ii:0,score:0,combo:0,correct:0,total:0,per:[]};
+const $ = id => document.getElementById(id);
+const scr = $("screen");
+const shuffle = a => {a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+const norm = s => s.trim().toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ");
+const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const totalItems = () => TASKS.reduce((n,t)=>n+(t.kind==="sort"?SORT_WORDS.length:t.items.length),0);
+
+function award(ok){
+  if(ok){S.combo++;S.correct++;S.per[S.ti].c++;S.score+=10+(S.combo>=3?5:0);}else S.combo=0;
+  S.per[S.ti].n++;S.total++;updHud();
+}
+function updHud(){
+  $("hName").textContent=S.name;$("hScore").textContent=S.score;$("hCombo").textContent=S.combo;
+  $("hLvl").textContent=Math.min(S.ti+1,7);$("bar").style.width=(S.total/totalItems()*100)+"%";
+}
+function showStart(){
+  $("hud").classList.add("hidden");
+  scr.innerHTML=`<h2>Привет, игрок!</h2>
+  <p>Тебя ждут 7 уровней по русскому языку. За верный ответ — 10 очков, за серию из трёх и больше правильных ответов подряд — ещё +5.</p>
+  <p>Введи своё имя (можно придуманное), чтобы попасть в таблицу рекордов:</p>
+  <p><input type="text" id="nm" maxlength="30" placeholder="Например: Космо-Грамотей"></p>
+  <button id="go">🚀 Начать игру</button> <button class="sec" id="lb">🏆 Таблица рекордов</button>`;
+  $("go").onclick=()=>{
+    const v=$("nm").value.trim();
+    if(!v){$("nm").style.borderColor="var(--bad)";$("nm").placeholder="Сначала введи имя!";return;}
+    Object.assign(S,{name:v,ti:0,ii:0,score:0,combo:0,correct:0,total:0,per:TASKS.map(()=>({c:0,n:0}))});
+    $("hud").classList.remove("hidden");updHud();startTask();
+  };
+  $("lb").onclick=()=>showLeaderboard(showStart);
+}
+function startTask(){
+  const T=TASKS[S.ti];S.ii=0;updHud();
+  scr.innerHTML=`<div class="big">🎯</div><h2 style="text-align:center">Уровень ${S.ti+1}. ${T.t}</h2>
+  <p style="text-align:center">${T.d}</p><p style="text-align:center"><button id="st">Поехали!</button></p>`;
+  $("st").onclick=()=>T.kind==="sort"?renderSort():renderItem();
+}
+function nextStep(){
+  const T=TASKS[S.ti];
+  if(T.kind!=="sort"&&++S.ii<T.items.length)return renderItem();
+  if(++S.ti<TASKS.length)return levelDone();
+  finish();
+}
+function levelDone(){
+  const p=S.per[S.ti-1];
+  scr.innerHTML=`<div class="big">${p.c>=p.n*0.8?"🏅":p.c>=p.n*0.5?"👍":"💪"}</div>
+  <h2 style="text-align:center">Уровень ${S.ti} пройден!</h2>
+  <p style="text-align:center">Верно: ${p.c} из ${p.n}. Всего очков: ${S.score}</p>
+  <p style="text-align:center"><button id="nx">Дальше ▶</button></p>`;
+  $("nx").onclick=startTask;
+}
+function renderItem(){
+  const T=TASKS[S.ti],it=T.items[S.ii];
+  const head=`<div class="pill" style="display:inline-block">Уровень ${S.ti+1} · задание ${S.ii+1}/${T.items.length}</div>`;
+  if(T.kind==="type")renderType(head,it);else if(T.kind==="choice")renderChoice(head,it);else renderComma(head,it);
+}
+function feedback(ok,msg){
+  const f=document.createElement("div");f.className="fb "+(ok?"ok":"bad");
+  f.textContent=(ok?"✅ Верно! ":"❌ Неверно. ")+msg;scr.appendChild(f);
+  const b=document.createElement("button");b.textContent="Дальше ▶";b.style.marginTop="12px";b.onclick=nextStep;
+  scr.appendChild(b);b.focus();
+}
+function renderType(head,it){
+  const [q,verb,tag,answers]=it;
+  scr.innerHTML=`${head}<p><span class="tag">${esc(tag)}</span></p>
+  <div class="q">${esc(q).replace("___",'<span class="blank">&nbsp;&nbsp;&nbsp;?&nbsp;&nbsp;&nbsp;</span>')}</div>
+  <input type="text" id="ans" autocomplete="off" placeholder="Впиши слово"> <button id="chk">Проверить</button>`;
+  const inp=$("ans"),btn=$("chk");inp.focus();
+  const check=()=>{
+    if(!inp.value.trim())return;
+    btn.disabled=true;inp.disabled=true;
+    const ok=answers.some(a=>norm(a)===norm(inp.value));
+    award(ok);feedback(ok,ok?"Так держать!":"Правильный ответ: "+answers[0]);
+  };
+  btn.onclick=check;inp.onkeydown=e=>{if(e.key==="Enter"&&!btn.disabled)check();};
+}
+function renderChoice(head,it){
+  const [q,opts,right,why]=it;
+  scr.innerHTML=`${head}<div class="q">${esc(q).replace("___",'<span class="blank">&nbsp;&nbsp;?&nbsp;&nbsp;</span>')}</div><div class="opts" id="op"></div>`;
+  shuffle(opts).forEach(o=>{
+    const b=document.createElement("button");b.className="opt";b.textContent=o;
+    b.onclick=()=>{
+      document.querySelectorAll("#op button").forEach(x=>x.disabled=true);
+      const ok=o===right;b.style.background=ok?"var(--ok)":"var(--bad)";b.style.color="#111";
+      award(ok);feedback(ok,why);
+    };
+    $("op").appendChild(b);
+  });
+}
+function renderComma(head,sentence){
+  const toks=sentence.split(" ");
+  const words=toks.map(t=>t.replace(/,$/,""));
+  const need=new Set();toks.forEach((t,i)=>{if(t.endsWith(",")&&i<toks.length-1)need.add(i);});
+  const on=new Set();
+  let html=`${head}<p>Поставь запятые (нажимай на промежутки между словами).</p><div class="q">`;
+  words.forEach((w,i)=>{html+=`<span>${esc(w)}</span>`;if(i<words.length-1)html+=`<span class="gap" data-i="${i}">&nbsp;</span> `;});
+  html+=`</div><button id="chk">Проверить</button>`;
+  scr.innerHTML=html;
+  document.querySelectorAll(".gap").forEach(g=>g.onclick=()=>{
+    if($("chk").disabled)return;
+    const i=+g.dataset.i;
+    if(on.has(i)){on.delete(i);g.classList.remove("on");g.textContent="\u00a0";}
+    else{on.add(i);g.classList.add("on");g.textContent=",";}
+  });
+  $("chk").onclick=()=>{
+    $("chk").disabled=true;let ok=true;
+    document.querySelectorAll(".gap").forEach(g=>{
+      const i=+g.dataset.i,n=need.has(i),u=on.has(i);
+      if(n&&u)g.classList.add("right");
+      else if(n&&!u){g.classList.add("wrong");g.textContent=",";ok=false;}
+      else if(!n&&u){g.classList.add("wrong");ok=false;}
+    });
+    award(ok);feedback(ok,ok?"Запятые расставлены правильно.":"Правильно так: "+sentence);
+  };
+}
+function renderSort(){
+  const words=shuffle(SORT_WORDS);let sel=null;
+  scr.innerHTML=`<div class="pill" style="display:inline-block">Уровень 1 · ${words.length} слов</div>
+  <p>Распредели слова по частям речи.</p><div class="pool" id="pool"></div><div class="bins" id="bins"></div>
+  <p><button id="chk">Проверить</button></p>`;
+  Object.entries(POS).forEach(([k,n])=>{
+    const d=document.createElement("div");d.className="bin";d.dataset.k=k;d.innerHTML=`<h4>${n}</h4>`;
+    d.ondragover=e=>{e.preventDefault();d.classList.add("over");};
+    d.ondragleave=()=>d.classList.remove("over");
+    d.ondrop=e=>{e.preventDefault();d.classList.remove("over");const c=document.querySelector(".chip.drag");if(c)d.appendChild(c);};
+    d.onclick=e=>{if(sel&&e.target!==sel){d.appendChild(sel);sel.classList.remove("sel");sel=null;}};
+    $("bins").appendChild(d);
+  });
+  const pool=$("pool");
+  pool.ondragover=e=>e.preventDefault();
+  pool.ondrop=e=>{e.preventDefault();const c=document.querySelector(".chip.drag");if(c)pool.appendChild(c);};
+  pool.onclick=e=>{if(sel&&e.target===pool){pool.appendChild(sel);sel.classList.remove("sel");sel=null;}};
+  words.forEach(([w,k])=>{
+    const c=document.createElement("span");c.className="chip";c.textContent=w;c.dataset.k=k;c.draggable=true;
+    c.ondragstart=()=>c.classList.add("drag");c.ondragend=()=>c.classList.remove("drag");
+    c.onclick=e=>{e.stopPropagation();if(sel)sel.classList.remove("sel");if(sel===c){sel=null;return;}sel=c;c.classList.add("sel");};
+    pool.appendChild(c);
+  });
+  $("chk").onclick=()=>{
+    const chips=[...document.querySelectorAll(".chip")];
+    if(chips.some(c=>c.parentElement===pool)&&!confirm("Не все слова распределены. Проверить всё равно?"))return;
+    $("chk").disabled=true;
+    chips.forEach(c=>{
+      c.draggable=false;c.onclick=null;
+      const ok=c.parentElement.dataset.k===c.dataset.k;
+      c.classList.add(ok?"ok":"bad");
+      if(!ok)c.title="Верно: "+POS[c.dataset.k];
+      award(ok);
+    });
+    const p=S.per[0];
+    feedback(p.c===p.n,`Верно ${p.c} из ${p.n}. Ошибочные слова подсвечены красным (наведи курсор — увидишь ответ).`);
+  };
+}
+function finish(){
+  updHud();
+  const rec={name:S.name,score:S.score,correct:S.correct,total:S.total,levels:S.per.map(p=>p.c),time:Date.now(),date:new Date().toLocaleString("ru-RU")};
+  scr.innerHTML=`<div class="big">🏆</div><h2 style="text-align:center">Игра пройдена, ${esc(S.name)}!</h2>
+  <p style="text-align:center;font-size:1.3rem">Очки: <b style="color:var(--yel)">${S.score}</b> · верных ответов: ${S.correct} из ${S.total}</p>
+  <table><tr><th>Уровень</th><th>Верно</th></tr>${TASKS.map((t,i)=>`<tr><td>${i+1}. ${t.t}</td><td>${S.per[i].c} / ${S.per[i].n}</td></tr>`).join("")}</table>
+  <p id="sv">Сохраняю результат…</p>
+  <p><button id="lb">🏆 Таблица рекордов</button> <button class="sec" id="again">🔁 Играть снова</button></p>`;
+  $("lb").onclick=()=>showLeaderboard(showStart);
+  $("again").onclick=showStart;
+  saveResult(rec).then(m=>{const e=$("sv");if(e)e.textContent=m;});
+}
+function saveResult(rec){
+  if(db)return db.ref("results").push(rec).then(()=>"✅ Результат сохранён в общей таблице.").catch(()=>"⚠️ Не удалось сохранить в базе.");
+  const arr=JSON.parse(localStorage.getItem("gk_results")||"[]");arr.push(rec);
+  localStorage.setItem("gk_results",JSON.stringify(arr));
+  return Promise.resolve("💾 Результат сохранён на этом устройстве (база данных не подключена).");
+}
+function loadResults(){
+  if(db)return db.ref("results").orderByChild("score").limitToLast(50).once("value").then(s=>{const a=[];s.forEach(c=>a.push(c.val()));return a.reverse();});
+  const arr=JSON.parse(localStorage.getItem("gk_results")||"[]");
+  return Promise.resolve(arr.sort((a,b)=>b.score-a.score).slice(0,50));
+}
+function showLeaderboard(back){
+  scr.innerHTML=`<h2>🏆 Таблица рекордов</h2><p>Загрузка…</p>`;
+  loadResults().then(list=>{
+    scr.innerHTML=`<h2>🏆 Таблица рекордов</h2>`+(list.length?
+      `<table><tr><th>#</th><th>Игрок</th><th>Очки</th><th>Верно</th><th>Дата</th></tr>${list.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(String(r.name))}</td><td>${r.score}</td><td>${r.correct}/${r.total}</td><td>${esc(String(r.date||""))}</td></tr>`).join("")}</table>`
+      :"<p>Пока никто не прошёл игру. Стань первым!</p>")+`<p><button id="bk">◀ Назад</button></p>`;
+    $("bk").onclick=back;
+  }).catch(()=>{scr.innerHTML=`<p>Не удалось загрузить рейтинг.</p><button id="bk">◀ Назад</button>`;$("bk").onclick=back;});
+}
+showStart();
+</script>
+</body>
+</html>
